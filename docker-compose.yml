@@ -1,0 +1,20 @@
+services:
+  peachkos:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: peachkos-app
+    image: sistem-kos:latest
+    ports:
+      - "5050:5000"
+    env_file:
+      - .env
+    volumes:
+      - peachkos_data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  peachkos_data:
+

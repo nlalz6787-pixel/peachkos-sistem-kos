@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'edit' %}Edit Penghuni{% else %}Tambah Penghuni{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if mode == 'edit' %}Edit Data Penghuni{% else %}Tambah Penghuni Baru{% endif %}</h1>
+        <p class="page-subtitle">Kamar yang sudah dihuni penghuni lain otomatis terkunci agar tidak terjadi bentrok kamar.</p>
+    </div>
+    <a href="{{ url_for('tenants_list') }}" class="btn btn-secondary">← Kembali</a>
+</div>
+
+<div class="card" style="max-width: 820px;">
+    <form method="POST"
+          action="{% if mode == 'edit' %}{{ url_for('tenants_edit', tenant_id=tenant_id) }}{% else %}{{ url_for('tenants_add') }}{% endif %}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label" for="full_name">Nama Lengkap *</label>
+                <input class="form-control" type="text" id="full_name" name="full_name"
+                       value="{{ tenant.full_name if tenant else '' }}" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="age_group">Kisaran Umur *</label>
+                {% set selected_age = tenant.age_group if tenant and tenant.age_group else '' %}
+                <select class="form-control" id="age_group" name="age_group" required>
+                    <option value="">-- Pilih Kisaran Umur --</option>
+                    {% for grp in age_groups %}
+                    <option value="{{ grp }}" {% if selected_age == grp %}selected{% endif %}>{{ grp }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="room_id">No. Kamar *</label>
+                {% set current_room = tenant.room_id | string if tenant and tenant.room_id else '' %}
+                <select class="form-control" id="room_id" name="room_id">
+                    <option value="">-- Pilih No. Kamar --</option>
+                    {% for r in rooms %}
+                        {% set is_taken_by_other = r.active_tenant_id and (mode != 'edit' or (r.active_tenant_id | string) != (tenant_id | string)) %}
+                        {% set is_maintenance = (r.status == 'Perbaikan') %}
+                        <option value="{{ r.id }}"
+                                data-price="{{ r.monthly_price }}"
+                                data-type="{{ r.room_type }}"
+                                data-floor="{{ r.floor }}"
+                                data-facilities="{{ r.facilities }}"
+                                {% if current_room == (r.id | string) %}selected{% endif %}
+                                {% if is_taken_by_other or is_maintenance %}disabled{% endif %}>
+                            {{ r.room_number }} · {{ r.room_type }} Lt.{{ r.floor }} ({{ r.monthly_price | rupiah }}/bln)
+                            {% if is_taken_by_other %}
+                                — Sudah dihuni ({{ r.active_tenant_name }})
+                            {% elif is_maintenance %}
+                                — Sedang Perbaikan
+                            {% elif current_room == (r.id | string) %}
+                                — Kamar Saat Ini
+                            {% else %}
+                                — Tersedia
+                            {% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="move_in_date">Tanggal Masuk *</label>
+                <input class="form-control" type="date" id="move_in_date" name="move_in_date"
+                       value="{{ tenant.move_in_date if tenant else '' }}" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="status">Status Penghuni *</label>
+                {% set selected_status = tenant.status if tenant else 'Aktif' %}
+                <select class="form-control" id="status" name="status">
+                    <option value="Aktif" {% if selected_status == 'Aktif' %}selected{% endif %}>Aktif (Otomatis tandai kamar Terisi)</option>
+                    <option value="Keluar" {% if selected_status == 'Keluar' %}selected{% endif %}>Keluar (Kamar otomatis kembali Tersedia)</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="room-info-box" style="display: none; background: var(--peach-50); border: 1px solid var(--peach-200); border-radius: 12px; padding: 14px 16px; margin: 10px 0 18px;">
+            <div style="font-size: 0.88rem; color: var(--peach-700); font-weight: 700; margin-bottom: 4px;" id="room-info-title"></div>
+            <div style="font-size: 0.85rem; color: var(--text-muted);" id="room-info-facilities"></div>
+        </div>
+
+        <div class="action-group" style="margin-top: 16px;">
+            <button type="submit" class="btn btn-primary">
+                {% if mode == 'edit' %}Simpan Perubahan{% else %}Simpan Penghuni{% endif %}
+            </button>
+            <a href="{{ url_for('tenants_list') }}" class="btn btn-secondary">Batal</a>
+        </div>
+    </form>
+</div>
+
+<script>
+(function () {
+    const roomSelect = document.getElementById("room_id");
+    const statusSelect = document.getElementById("status");
+    const infoBox = document.getElementById("room-info-box");
+    const infoTitle = document.getElementById("room-info-title");
+    const infoFacilities = document.getElementById("room-info-facilities");
+
+    function updateRoomInfo() {
+        const opt = roomSelect.options[roomSelect.selectedIndex];
+        if (!opt || !opt.value) {
+            infoBox.style.display = "none";
+            return;
+        }
+        const price = Number(opt.dataset.price || 0).toLocaleString("id-ID");
+        infoTitle.textContent =
+            "Detail Kamar Dipilih: " + opt.dataset.type + " · Lantai " + opt.dataset.floor + " · Rp " + price + " / bulan";
+        infoFacilities.textContent = "Fasilitas: " + (opt.dataset.facilities || "-");
+        infoBox.style.display = "block";
+    }
+
+    function syncRoomRequired() {
+        roomSelect.required = (statusSelect.value === "Aktif");
+    }
+
+    roomSelect.addEventListener("change", updateRoomInfo);
+    statusSelect.addEventListener("change", syncRoomRequired);
+    updateRoomInfo();
+    syncRoomRequired();
+})();
+</script>
+{% endblock %}

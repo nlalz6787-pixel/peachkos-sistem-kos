@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block auth_content %}
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-header">
+            <img src="{{ url_for('static', filename='images/peachkos-banner.jpg') }}"
+                 alt="{{ app_name }} — Kelola kos dengan aman" class="auth-banner-img">
+            <p class="page-subtitle">{{ app_tagline }}</p>
+            <div class="security-pill">🔒 Protected by RBAC &amp; Zero Trust Auth</div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label class="form-label" for="username">Username</label>
+                <input class="form-control" type="text" id="username" name="username"
+                       placeholder="Masukkan username" required autofocus>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="password">Password</label>
+                <input class="form-control" type="password" id="password" name="password"
+                       placeholder="Masukkan password" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Masuk ke Dashboard</button>
+        </form>
+
+        <p style="margin-top: 18px; font-size: 0.8rem; color: var(--text-muted); text-align: center;">
+            Gunakan akun yang dikonfigurasi melalui Environment Variable (<code>.env</code>).
+        </p>
+    </div>
+</div>
+{% endblock %}
+

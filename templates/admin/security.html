@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Security &amp; Audit Matrix{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Security Hardening &amp; Audit Matrix</h1>
+        <p class="page-subtitle">Ringkasan kontrol keamanan aplikasi, container runtime, RBAC, dan Zero Trust.</p>
+    </div>
+    <div class="action-group">
+        <a href="{{ url_for('admin_users') }}" class="btn btn-secondary">Kelola Akun ({{ users_count }})</a>
+        <a href="{{ url_for('admin_logs') }}" class="btn btn-primary">Lihat Audit Log</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Container / OS User</div>
+        <div class="stat-value" style="font-size: 1.35rem;">{{ security_info.os_user }}</div>
+        <div class="stat-hint">
+            {% if security_info.is_non_root %}
+                ✅ Non-root user aktif (UID: {{ security_info.uid }})
+            {% else %}
+                ⚠️ Berjalan sebagai root
+            {% endif %}
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Environment Runtime</div>
+        <div class="stat-value" style="font-size: 1.35rem;">
+            {% if security_info.in_docker %}Docker Container{% else %}Local Python{% endif %}
+        </div>
+        <div class="stat-hint">
+            Secret dari Env Var: {{ '✅ Ya' if security_info.secret_from_env else '🔒 Ephemeral Key' }}
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">RBAC &amp; CSRF Protection</div>
+        <div class="stat-value" style="font-size: 1.35rem;">Aktif</div>
+        <div class="stat-hint">Cookie HttpOnly &amp; SameSite=Lax</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Percobaan Ditolak / Gagal</div>
+        <div class="stat-value">{{ denied_count }}</div>
+        <div class="stat-hint">Tercatat di Audit Log</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Security Audit Matrix (Sesuai Bagian H Pedoman Tugas)</h2>
+        <span class="badge badge-success">All Controls Hardened</span>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>No.</th>
+                    <th>Asset</th>
+                    <th>Threat</th>
+                    <th>Vulnerability</th>
+                    <th>Risk</th>
+                    <th>Security Control</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in audit_matrix %}
+                <tr>
+                    <td><strong>{{ row.no }}</strong></td>
+                    <td><strong>{{ row.asset }}</strong></td>
+                    <td>{{ row.threat }}</td>
+                    <td>{{ row.vulnerability }}</td>
+                    <td>
+                        {% if row.risk == 'High' %}
+                            <span class="badge badge-danger">High</span>
+                        {% else %}
+                            <span class="badge badge-warning">Medium</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ row.control }}</td>
+                    <td><span class="badge badge-success">{{ row.status }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Arsitektur Zero Trust pada PeachKos</h2>
+        </div>
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px;">
+            Setiap permintaan diverifikasi ulang sebelum menyentuh aplikasi dan database:
+        </p>
+        <div style="background: var(--peach-50); border: 1px solid var(--peach-200); border-radius: 12px; padding: 14px; font-family: monospace; font-size: 0.88rem;">
+            User Request<br>
+            &nbsp;&nbsp;↓ Authentication (Session Cookie + Scrypt Hash)<br>
+            &nbsp;&nbsp;↓ Authorization / RBAC (ADMIN vs USER)<br>
+            &nbsp;&nbsp;↓ Least Privilege (USER Read-Only + Data Minimization)<br>
+            &nbsp;&nbsp;↓ Verification (CSRF Token + Input Validation + Parameterized SQL)<br>
+            &nbsp;&nbsp;↓ Monitoring (Audit Log ke SQLite)<br>
+            Database SQLite
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Log Keamanan Terbaru</h2>
+            <a href="{{ url_for('admin_logs') }}" class="btn btn-secondary btn-sm">Semua Log</a>
+        </div>
+        {% if recent_logs %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>User</th>
+                        <th>Aksi</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in recent_logs[:6] %}
+                    <tr>
+                        <td style="font-size: 0.78rem;">{{ log.timestamp }}</td>
+                        <td>{{ log.username }} <small>({{ log.role }})</small></td>
+                        <td><code>{{ log.action }}</code></td>
+                        <td>
+                            {% if log.status == 'SUCCESS' %}
+                                <span class="badge badge-success">SUCCESS</span>
+                            {% elif log.status == 'DENIED' %}
+                                <span class="badge badge-danger">DENIED</span>
+                            {% else %}
+                                <span class="badge badge-warning">FAILED</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

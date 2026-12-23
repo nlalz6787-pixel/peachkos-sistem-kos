@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'edit' %}Edit Pembayaran{% else %}Catat Pembayaran{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if mode == 'edit' %}Edit Catatan Pembayaran{% else %}Catat Pembayaran Baru{% endif %}</h1>
+        <p class="page-subtitle">Nominal tagihan otomatis mengikuti harga sewa kamar dan tampilan instruksi menyesuaikan metode bayar.</p>
+    </div>
+    <a href="{{ url_for('payments_list') }}" class="btn btn-secondary">← Kembali</a>
+</div>
+
+<div class="card" style="max-width: 820px;">
+    <form method="POST"
+          action="{% if mode == 'edit' %}{{ url_for('payments_edit', payment_id=payment_id) }}{% else %}{{ url_for('payments_add') }}{% endif %}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label" for="tenant_id">Penghuni *</label>
+                {% set selected_tenant = payment.tenant_id | string if payment and payment.tenant_id else '' %}
+                <select class="form-control" id="tenant_id" name="tenant_id" required>
+                    <option value="">-- Pilih Penghuni --</option>
+                    {% for t in tenants %}
+                    <option value="{{ t.id }}"
+                            data-room="{{ t.room_number or '' }}"
+                            data-type="{{ t.room_type or '' }}"
+                            data-floor="{{ t.floor or '' }}"
+                            data-price="{{ t.monthly_price or '' }}"
+                            data-facilities="{{ t.facilities or '' }}"
+                            {% if selected_tenant == (t.id | string) %}selected{% endif %}
+                            {% if not t.room_id %}disabled{% endif %}>
+                        {{ t.full_name }}
+                        {% if t.room_number %}
+                            — Kamar {{ t.room_number }} ({{ t.room_type }} Lt.{{ t.floor }} · {{ t.monthly_price | rupiah }})
+                        {% else %}
+                            — Belum memiliki kamar
+                        {% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="billing_month">Periode Tagihan (Bulan) *</label>
+                <input class="form-control" type="month" id="billing_month" name="billing_month"
+                       value="{{ payment.billing_month if payment else '' }}" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="amount_display">Harga Sewa Kamar (Otomatis)</label>
+                <input class="form-control" type="text" id="amount_display" readonly
+                       style="background: var(--peach-50); font-weight: 700; color: var(--peach-700);"
+                       value="Pilih penghuni terlebih dahulu">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="payment_date">Tanggal Pembayaran *</label>
+                <input class="form-control" type="date" id="payment_date" name="payment_date"
+                       value="{{ payment.payment_date if payment else '' }}" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="status">Status *</label>
+                {% set selected_status = payment.status if payment else 'Lunas' %}
+                <select class="form-control" id="status" name="status">
+                    <option value="Lunas" {% if selected_status == 'Lunas' %}selected{% endif %}>Lunas</option>
+                    <option value="Belum Lunas" {% if selected_status == 'Belum Lunas' %}selected{% endif %}>Belum Lunas</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="payment-room-box" style="display: none; background: var(--peach-50); border: 1.5px solid var(--peach-200); border-radius: 12px; padding: 14px 16px; margin: 6px 0 16px;">
+            <div style="font-size: 0.9rem; font-weight: 700; color: var(--peach-700); margin-bottom: 4px;" id="pay-room-title"></div>
+            <div style="font-size: 0.85rem; color: var(--text-muted);" id="pay-room-facilities"></div>
+        </div>
+
+        <!-- Pilihan Metode Pembayaran Visual -->
+        <div class="form-group">
+            <label class="form-label">Pilih Metode Pembayaran *</label>
+            {% set selected_method = payment.method if payment else 'Transfer' %}
+            <div class="method-cards-picker">
+                <label class="method-option">
+                    <input type="radio" name="method" value="Transfer" {% if selected_method == 'Transfer' %}checked{% endif %}>
+                    <div class="method-option-box tf">
+                        <span style="font-size: 1.35rem;">🏦</span>
+                        <strong>Transfer (TF)</strong>
+                        <small>Rekening Bank BCA / Mandiri</small>
+                    </div>
+                </label>
+
+                <label class="method-option">
+                    <input type="radio" name="method" value="QRIS" {% if selected_method == 'QRIS' %}checked{% endif %}>
+                    <div class="method-option-box qris">
+                        <span style="font-size: 1.35rem;">📱</span>
+                        <strong>QRIS</strong>
+                        <small>Scan Dompet Digital / Mobile</small>
+                    </div>
+                </label>
+
+                <label class="method-option">
+                    <input type="radio" name="method" value="Tunai" {% if selected_method == 'Tunai' %}checked{% endif %}>
+                    <div class="method-option-box tunai">
+                        <span style="font-size: 1.35rem;">💵</span>
+                        <strong>Tunai (Cash)</strong>
+                        <small>Bayar Langsung ke Pengelola</small>
+                    </div>
+                </label>
+            </div>
+        </div>
+
+        <!-- Panel Instruksi Berbeda Sesuai Metode Pembayaran -->
+        <div id="panel-tf" class="method-panel tf" style="display: none;">
+            <div style="font-weight: 800; color: #1E40AF; margin-bottom: 6px;">🏦 Info Pembayaran Transfer Bank (TF)</div>
+            <div style="font-size: 0.86rem; color: #1E3A8A; line-height: 1.6;">
+                • <strong>BCA</strong>: <code>1234-5678-90</code> a.n. Pengelola PeachKos<br>
+                • <strong>Mandiri</strong>: <code>1300-0098-7654-3</code> a.n. Pengelola PeachKos<br>
+                • <strong>Nominal Transfer</strong>: <strong class="sync-amount-text">-</strong><br>
+                <small style="color: #475569;">Tip: Catat nama bank pengirim atau nomor referensi pada kolom keterangan di bawah.</small>
+            </div>
+        </div>
+
+        <div id="panel-qris" class="method-panel qris" style="display: none;">
+            <div class="qris-card-box">
+                <div style="font-size: 0.72rem; font-weight: 800; color: #6D28D9; margin-bottom: 4px;">QRIS PEACHKOS</div>
+                <svg width="96" height="96" viewBox="0 0 24 24" aria-label="Kode QRIS PeachKos" style="display:block; margin: 0 auto;">
+                    <rect width="24" height="24" fill="#ffffff"/>
+                    <path fill="#3B0764" d="M2 2h7v7H2V2zm2 2v3h3V4H4zm11-2h7v7h-7V2zm2 2v3h3V4h-3zM2 15h7v7H2v-7zm2 2v3h3v-3H4zm7-13h2v3h-2V4zm0 5h2v2h-2V9zm-2 2h2v2H9v-2zm4 0h3v2h-3v-2zm4 0h3v3h-2v-1h-1v-2zm-4 4h2v2h-2v-2zm3 0h2v4h-2v-4zm3 2h2v3h-2v-3zm-6 3h3v2h-3v-2zm-3-3h2v2h-2v-2z"/>
+                </svg>
+                <div style="font-size: 0.65rem; color: #6B7280; margin-top: 3px;">NMID: ID1020304050</div>
+            </div>
+            <div style="font-size: 0.86rem; color: #4C1D95; line-height: 1.6; flex: 1; min-width: 220px;">
+                <div style="font-weight: 800; color: #6D28D9; margin-bottom: 4px;">📱 Pembayaran Instan via QRIS</div>
+                • Scan kode QRIS di samping menggunakan GoPay, OVO, DANA, ShopeePay, atau Mobile Banking.<br>
+                • Pastikan nominal tertera: <strong class="sync-amount-text">-</strong><br>
+                • Simpan ID transaksi QRIS di kolom keterangan bila diperlukan.
+            </div>
+        </div>
+
+        <div id="panel-tunai" class="method-panel tunai" style="display: none;">
+            <div style="font-weight: 800; color: #166534; margin-bottom: 6px;">💵 Pembayaran Tunai (Cash / Kwitansi Langsung)</div>
+            <div style="font-size: 0.86rem; color: #14532D; line-height: 1.6;">
+                • Uang tunai sebesar <strong class="sync-amount-text">-</strong> diserahkan langsung kepada pengelola kos.<br>
+                • Pastikan pengelola mencatat tanggal diterima dengan benar sebagai bukti kwitansi digital.
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="notes">Keterangan</label>
+            <input class="form-control" type="text" id="notes" name="notes"
+                   value="{{ payment.notes if payment else '' }}" placeholder="Opsional: nomor referensi transfer, ID QRIS, atau penerima tunai">
+        </div>
+
+        <div class="action-group" style="margin-top: 16px;">
+            <button type="submit" class="btn btn-primary" id="submit-payment-btn">
+                {% if mode == 'edit' %}Simpan Perubahan{% else %}Simpan Pembayaran{% endif %}
+            </button>
+            <a href="{{ url_for('payments_list') }}" class="btn btn-secondary">Batal</a>
+        </div>
+    </form>
+</div>
+
+<script>
+(function () {
+    const tenantSelect = document.getElementById("tenant_id");
+    const amountDisplay = document.getElementById("amount_display");
+    const roomBox = document.getElementById("payment-room-box");
+    const roomTitle = document.getElementById("pay-room-title");
+    const roomFacilities = document.getElementById("pay-room-facilities");
+    const methodRadios = document.querySelectorAll('input[name="method"]');
+    const panelTf = document.getElementById("panel-tf");
+    const panelQris = document.getElementById("panel-qris");
+    const panelTunai = document.getElementById("panel-tunai");
+    const syncAmountNodes = document.querySelectorAll(".sync-amount-text");
+
+    function updatePaymentPreview() {
+        const opt = tenantSelect.options[tenantSelect.selectedIndex];
+        let amountText = "Sesuai tarif kamar";
+        if (!opt || !opt.value || !opt.dataset.price) {
+            amountDisplay.value = "Pilih penghuni yang sudah memiliki kamar";
+            roomBox.style.display = "none";
+        } else {
+            const formatted = "Rp " + Number(opt.dataset.price).toLocaleString("id-ID");
+            amountDisplay.value = formatted;
+            amountText = formatted;
+            roomTitle.textContent =
+                "Tagihan Kamar " + opt.dataset.room + " (" + opt.dataset.type + " · Lantai " + opt.dataset.floor + ") — " + formatted + " / bulan";
+            roomFacilities.textContent = "Fasilitas: " + (opt.dataset.facilities || "-");
+            roomBox.style.display = "block";
+        }
+        syncAmountNodes.forEach(function (el) {
+            el.textContent = amountText;
+        });
+    }
+
+    function updateMethodPanel() {
+        const checked = document.querySelector('input[name="method"]:checked');
+        const method = checked ? checked.value : "Transfer";
+        panelTf.style.display = method === "Transfer" ? "block" : "none";
+        panelQris.style.display = method === "QRIS" ? "flex" : "none";
+        panelTunai.style.display = method === "Tunai" ? "block" : "none";
+    }
+
+    tenantSelect.addEventListener("change", updatePaymentPreview);
+    methodRadios.forEach(function (radio) {
+        radio.addEventListener("change", updateMethodPanel);
+    });
+    updatePaymentPreview();
+    updateMethodPanel();
+})();
+</script>
+{% endblock %}

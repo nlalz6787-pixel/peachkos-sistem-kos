@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Data Kamar{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Data Kamar Kos</h1>
+        <p class="page-subtitle">Kelola daftar kamar, tipe, harga sewa bulanan, dan ketersediaan.</p>
+    </div>
+    {% if current_user.role == 'ADMIN' %}
+    <a href="{{ url_for('rooms_add') }}" class="btn btn-primary">+ Tambah Kamar</a>
+    {% endif %}
+</div>
+
+<div class="card">
+    <form class="filter-bar" method="GET" action="{{ url_for('rooms_list') }}">
+        <input class="form-control" type="text" name="q" value="{{ search }}"
+               placeholder="Cari nomor kamar, tipe, atau fasilitas..." style="min-width: 240px; flex: 1;">
+        <select class="form-control" name="status">
+            <option value="">Semua Status</option>
+            <option value="Tersedia" {% if status_filter == 'Tersedia' %}selected{% endif %}>Tersedia</option>
+            <option value="Terisi" {% if status_filter == 'Terisi' %}selected{% endif %}>Terisi</option>
+            <option value="Perbaikan" {% if status_filter == 'Perbaikan' %}selected{% endif %}>Perbaikan</option>
+        </select>
+        <button type="submit" class="btn btn-secondary">Filter</button>
+        {% if search or status_filter %}
+        <a href="{{ url_for('rooms_list') }}" class="btn btn-secondary">Reset</a>
+        {% endif %}
+    </form>
+
+    {% if rooms %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>No. Kamar</th>
+                    <th>Tipe &amp; Lantai</th>
+                    <th>Harga / Bulan</th>
+                    <th>Fasilitas</th>
+                    <th>Status</th>
+                    {% if current_user.role == 'ADMIN' %}
+                    <th>Aksi</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for room in rooms %}
+                <tr>
+                    <td>
+                        <strong>{{ room.room_number }}</strong>
+                        {% if room.notes %}
+                        <div style="font-size: 0.78rem; color: var(--text-muted);">{{ room.notes }}</div>
+                        {% endif %}
+                    </td>
+                    <td>{{ room.room_type }} &middot; Lt. {{ room.floor }}</td>
+                    <td><strong>{{ room.monthly_price | rupiah }}</strong></td>
+                    <td style="max-width: 280px;">{{ room.facilities }}</td>
+                    <td>
+                        {% if room.status == 'Tersedia' %}
+                            <span class="badge badge-success">Tersedia</span>
+                        {% elif room.status == 'Terisi' %}
+                            <span class="badge badge-peach">Terisi</span>
+                        {% else %}
+                            <span class="badge badge-warning">Perbaikan</span>
+                        {% endif %}
+                    </td>
+                    {% if current_user.role == 'ADMIN' %}
+                    <td>
+                        <div class="action-group">
+                            <a href="{{ url_for('rooms_edit', room_id=room.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                            <form method="POST" action="{{ url_for('rooms_delete', room_id=room.id) }}"
+                                  onsubmit="return confirm('Hapus kamar {{ room.room_number }}?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
+                            </form>
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">Tidak ada kamar yang sesuai dengan pencarian.</div>
+    {% endif %}
+</div>
+{% endblock %}
+

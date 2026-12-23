@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'edit' %}Edit Kamar{% else %}Tambah Kamar{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if mode == 'edit' %}Edit Data Kamar{% else %}Tambah Kamar Baru{% endif %}</h1>
+        <p class="page-subtitle">Harga sewa, fasilitas, dan status ketersediaan dihitung otomatis berdasarkan tipe kamar, lantai, &amp; penghuni.</p>
+    </div>
+    <a href="{{ url_for('rooms_list') }}" class="btn btn-secondary">← Kembali</a>
+</div>
+
+<div class="card" style="max-width: 820px;">
+    <form method="POST"
+          action="{% if mode == 'edit' %}{{ url_for('rooms_edit', room_id=room_id) }}{% else %}{{ url_for('rooms_add') }}{% endif %}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label" for="room_number">Nomor Kamar *</label>
+                <input class="form-control" type="text" id="room_number" name="room_number"
+                       value="{{ room.room_number if room else '' }}" placeholder="Contoh: A-04" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="room_type">Tipe Kamar *</label>
+                <select class="form-control" id="room_type" name="room_type">
+                    {% set selected_type = room.room_type if room else 'Standar' %}
+                    <option value="Standar" {% if selected_type == 'Standar' %}selected{% endif %}>Standar (Rp 1.000.000 base)</option>
+                    <option value="Deluxe" {% if selected_type == 'Deluxe' %}selected{% endif %}>Deluxe (Rp 1.450.000 base)</option>
+                    <option value="VIP" {% if selected_type == 'VIP' %}selected{% endif %}>VIP (Rp 1.900.000 base)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="floor">Lantai *</label>
+                <input class="form-control" type="number" id="floor" name="floor" min="1" max="20"
+                       value="{{ room.floor if room else 1 }}" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="notes">Catatan Tambahan</label>
+                <input class="form-control" type="text" id="notes" name="notes"
+                       value="{{ room.notes if room else '' }}" placeholder="Opsional (mis. dekat taman)">
+            </div>
+        </div>
+
+        <!-- Ringkasan Otomatis Paket Harga & Fasilitas -->
+        <div style="background: var(--peach-50); border: 1.5px solid var(--peach-200); border-radius: 14px; padding: 16px 18px; margin: 10px 0 18px;">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;">
+                <strong style="color: var(--peach-700);">✨ Paket Kamar Otomatis</strong>
+                <span class="badge badge-peach" id="preview-price-badge">Rp 1.000.000 / bulan</span>
+            </div>
+            <div style="font-size: 0.88rem; color: var(--text-main); margin-bottom: 6px;">
+                <strong>Rincian Harga:</strong>
+                <span id="preview-price-detail">Harga dasar + tambahan lantai</span>
+            </div>
+            <div style="font-size: 0.88rem; color: var(--text-muted);">
+                <strong>Fasilitas Termasuk:</strong>
+                <span id="preview-facilities">-</span>
+            </div>
+        </div>
+
+        <!-- Status Kamar Otomatis -->
+        <div style="background: #fff; border: 1px solid var(--border-soft); border-radius: 12px; padding: 14px 16px; margin-bottom: 18px;">
+            <div style="font-size: 0.85rem; font-weight: 700; margin-bottom: 6px;">Status Ketersediaan Kamar (Otomatis)</div>
+            {% if active_tenant %}
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <span class="badge badge-peach">Terisi</span>
+                    <span style="font-size: 0.88rem; color: var(--text-muted);">
+                        Kamar sedang dihuni oleh <strong>{{ active_tenant.full_name }}</strong>. Status otomatis berubah menjadi <em>Tersedia</em> jika penghuni keluar/dihapus.
+                    </span>
+                </div>
+            {% else %}
+                <p style="font-size: 0.86rem; color: var(--text-muted); margin-bottom: 10px;">
+                    Karena belum ada penghuni aktif, status kamar otomatis <strong>Tersedia</strong> (dan akan otomatis berubah menjadi <strong>Terisi</strong> saat dipilih di Data Penghuni).
+                </p>
+                <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer;">
+                    <input type="checkbox" name="is_maintenance" value="1"
+                           {% if room and room.status == 'Perbaikan' %}checked{% endif %}>
+                    Tandai sedang dalam <strong>Perbaikan</strong> (sementara tidak bisa dipilih penghuni)
+                </label>
+            {% endif %}
+        </div>
+
+        <div class="action-group" style="margin-top: 16px;">
+            <button type="submit" class="btn btn-primary">
+                {% if mode == 'edit' %}Simpan Perubahan{% else %}Simpan Kamar{% endif %}
+            </button>
+            <a href="{{ url_for('rooms_list') }}" class="btn btn-secondary">Batal</a>
+        </div>
+    </form>
+</div>
+
+<script>
+(function () {
+    const PACKAGES = {{ room_packages | tojson }};
+    const FLOOR_SURCHARGE = {{ floor_surcharge | tojson }};
+
+    const typeEl = document.getElementById("room_type");
+    const floorEl = document.getElementById("floor");
+    const priceBadge = document.getElementById("preview-price-badge");
+    const priceDetail = document.getElementById("preview-price-detail");
+    const facilitiesEl = document.getElementById("preview-facilities");
+
+    function formatRupiah(num) {
+        return "Rp " + Number(num).toLocaleString("id-ID");
+    }
+
+    function updatePreview() {
+        const selectedType = typeEl.value in PACKAGES ? typeEl.value : "Standar";
+        const pkg = PACKAGES[selectedType];
+        let floorNum = parseInt(floorEl.value, 10);
+        if (isNaN(floorNum) || floorNum < 1) floorNum = 1;
+
+        const surcharge = (floorNum - 1) * FLOOR_SURCHARGE;
+        const total = pkg.base_price + surcharge;
+
+        priceBadge.textContent = formatRupiah(total) + " / bulan";
+        priceDetail.textContent =
+            "Tipe " + selectedType + " (" + formatRupiah(pkg.base_price) + ") + Lantai " + floorNum +
+            " (" + (surcharge > 0 ? "+" + formatRupiah(surcharge) : "Rp 0") + ")";
+        facilitiesEl.textContent = pkg.facilities;
+    }
+
+    typeEl.addEventListener("change", updatePreview);
+    floorEl.addEventListener("input", updatePreview);
+    updatePreview();
+})();
+</script>
+{% endblock %}

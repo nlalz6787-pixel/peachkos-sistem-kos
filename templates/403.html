@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}403 Access Denied{% endblock %}
+
+{% block content %}
+<div class="error-box">
+    <div class="error-code">403</div>
+    <h1 class="page-title" style="margin-top: 8px;">ACCESS DENIED</h1>
+    <p class="page-subtitle" style="margin: 12px 0 20px;">
+        Maaf, akun Anda dengan role <strong>{{ current_role }}</strong> tidak memiliki izin untuk mengakses
+        halaman <code>{{ requested_path }}</code>.
+    </p>
+    <div class="alert alert-warning" style="text-align: left;">
+        <strong>Prinsip Least Privilege &amp; RBAC Aktif:</strong><br>
+        Halaman/aksi ini hanya dapat diakses oleh role <strong>{{ required_roles }}</strong>.
+        Percobaan akses ini telah dicatat dalam <em>Audit Log</em>.
+    </div>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Kembali ke Dashboard</a>
+</div>
+{% endblock %}
+

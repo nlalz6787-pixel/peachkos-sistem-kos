@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Data Pembayaran{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Riwayat Pembayaran Kos</h1>
+        <p class="page-subtitle">Total lunas pada filter saat ini: <strong>{{ total_filtered | rupiah }}</strong></p>
+    </div>
+    {% if current_user.role == 'ADMIN' %}
+    <a href="{{ url_for('payments_add') }}" class="btn btn-primary">+ Catat Pembayaran</a>
+    {% endif %}
+</div>
+
+<div class="method-summary-grid">
+    <div class="method-stat-card tf">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span class="badge badge-method-tf">🏦 Transfer Bank (TF)</span>
+            <small style="color: var(--text-muted);">{{ method_summary['Transfer'].count }} transaksi</small>
+        </div>
+        <div style="font-size: 1.25rem; font-weight: 800; color: #1E3A8A;">
+            {{ method_summary['Transfer'].total | rupiah }}
+        </div>
+    </div>
+
+    <div class="method-stat-card qris">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span class="badge badge-method-qris">📱 QRIS Digital</span>
+            <small style="color: var(--text-muted);">{{ method_summary['QRIS'].count }} transaksi</small>
+        </div>
+        <div style="font-size: 1.25rem; font-weight: 800; color: #5B21B6;">
+            {{ method_summary['QRIS'].total | rupiah }}
+        </div>
+    </div>
+
+    <div class="method-stat-card tunai">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span class="badge badge-method-tunai">💵 Tunai (Cash)</span>
+            <small style="color: var(--text-muted);">{{ method_summary['Tunai'].count }} transaksi</small>
+        </div>
+        <div style="font-size: 1.25rem; font-weight: 800; color: #166534;">
+            {{ method_summary['Tunai'].total | rupiah }}
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <form class="filter-bar" method="GET" action="{{ url_for('payments_list') }}">
+        <input class="form-control" type="month" name="month" value="{{ month_filter }}">
+        <select class="form-control" name="method">
+            <option value="">Semua Metode</option>
+            <option value="Transfer" {% if method_filter == 'Transfer' %}selected{% endif %}>🏦 Transfer (TF)</option>
+            <option value="QRIS" {% if method_filter == 'QRIS' %}selected{% endif %}>📱 QRIS</option>
+            <option value="Tunai" {% if method_filter == 'Tunai' %}selected{% endif %}>💵 Tunai</option>
+        </select>
+        <select class="form-control" name="status">
+            <option value="">Semua Status</option>
+            <option value="Lunas" {% if status_filter == 'Lunas' %}selected{% endif %}>Lunas</option>
+            <option value="Belum Lunas" {% if status_filter == 'Belum Lunas' %}selected{% endif %}>Belum Lunas</option>
+        </select>
+        <button type="submit" class="btn btn-secondary">Filter</button>
+        {% if month_filter or status_filter or method_filter %}
+        <a href="{{ url_for('payments_list') }}" class="btn btn-secondary">Reset</a>
+        {% endif %}
+    </form>
+
+    {% if payments %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Penghuni</th>
+                    <th>Kamar</th>
+                    <th>Periode</th>
+                    <th>Nominal</th>
+                    <th>Metode &amp; Tanggal</th>
+                    <th>Status</th>
+                    {% if current_user.role == 'ADMIN' %}
+                    <th>Aksi</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for pay in payments %}
+                <tr>
+                    <td>
+                        <strong>{{ pay.tenant_name }}</strong>
+                        {% if pay.notes %}
+                        <div style="font-size: 0.78rem; color: var(--text-muted);">{{ pay.notes }}</div>
+                        {% endif %}
+                    </td>
+                    <td>{{ pay.room_number or '-' }}</td>
+                    <td><span class="badge badge-peach">{{ pay.billing_month }}</span></td>
+                    <td><strong>{{ pay.amount | rupiah }}</strong></td>
+                    <td>
+                        {% if pay.method == 'Transfer' %}
+                            <span class="badge badge-method-tf">🏦 Transfer (TF)</span>
+                        {% elif pay.method == 'QRIS' %}
+                            <span class="badge badge-method-qris">📱 QRIS</span>
+                        {% else %}
+                            <span class="badge badge-method-tunai">💵 Tunai</span>
+                        {% endif %}
+                        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 4px;">
+                            {{ pay.payment_date }}
+                        </div>
+                    </td>
+                    <td>
+                        {% if pay.status == 'Lunas' %}
+                            <span class="badge badge-success">Lunas</span>
+                        {% else %}
+                            <span class="badge badge-danger">Belum Lunas</span>
+                        {% endif %}
+                    </td>
+                    {% if current_user.role == 'ADMIN' %}
+                    <td>
+                        <div class="action-group">
+                            <a href="{{ url_for('payments_edit', payment_id=pay.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                            <form method="POST" action="{{ url_for('payments_delete', payment_id=pay.id) }}"
+                                  onsubmit="return confirm('Hapus catatan pembayaran ini?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
+                            </form>
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">Belum ada data pembayaran yang sesuai.</div>
+    {% endif %}
+</div>
+{% endblock %}

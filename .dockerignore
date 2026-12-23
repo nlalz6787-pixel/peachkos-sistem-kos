@@ -1,0 +1,21 @@
+# Jangan pernah masukkan secret, database lokal, atau cache ke dalam Docker image
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+.git/
+.gitignore
+docs/
+tests/
+*.pdf
+*.md
+

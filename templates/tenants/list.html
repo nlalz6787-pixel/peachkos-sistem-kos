@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Data Penghuni{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Data Penghuni Kos</h1>
+        <p class="page-subtitle">
+            Kelola penghuni kos, kategori kisaran umur, &amp; kamar yang ditempati.
+        </p>
+    </div>
+    {% if current_user.role == 'ADMIN' %}
+    <a href="{{ url_for('tenants_add') }}" class="btn btn-primary">+ Tambah Penghuni</a>
+    {% endif %}
+</div>
+
+<div class="card">
+    <form class="filter-bar" method="GET" action="{{ url_for('tenants_list') }}">
+        <input class="form-control" type="text" name="q" value="{{ search }}"
+               placeholder="Cari nama penghuni, kisaran umur, atau no. kamar..." style="min-width: 240px; flex: 1;">
+        <select class="form-control" name="status">
+            <option value="">Semua Status</option>
+            <option value="Aktif" {% if status_filter == 'Aktif' %}selected{% endif %}>Aktif</option>
+            <option value="Keluar" {% if status_filter == 'Keluar' %}selected{% endif %}>Keluar</option>
+        </select>
+        <button type="submit" class="btn btn-secondary">Filter</button>
+        {% if search or status_filter %}
+        <a href="{{ url_for('tenants_list') }}" class="btn btn-secondary">Reset</a>
+        {% endif %}
+    </form>
+
+    {% if tenants %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Nama Penghuni</th>
+                    <th>Kisaran Umur</th>
+                    <th>No. Kamar &amp; Tarif</th>
+                    <th>Tgl Masuk</th>
+                    <th>Status</th>
+                    {% if current_user.role == 'ADMIN' %}
+                    <th>Aksi</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for tenant in tenants %}
+                <tr>
+                    <td><strong>{{ tenant.full_name }}</strong></td>
+                    <td><span class="badge badge-info">{{ tenant.age_group }}</span></td>
+                    <td>
+                        {% if tenant.room_number %}
+                            <span class="badge badge-peach">{{ tenant.room_number }} · {{ tenant.room_type }} Lt.{{ tenant.floor }}</span>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 3px;">
+                                {{ tenant.monthly_price | rupiah }} / bulan
+                            </div>
+                        {% else %}
+                            <span style="color: var(--text-muted);">Belum ada kamar</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ tenant.move_in_date }}</td>
+                    <td>
+                        {% if tenant.status == 'Aktif' %}
+                            <span class="badge badge-success">Aktif</span>
+                        {% else %}
+                            <span class="badge badge-warning">Keluar</span>
+                        {% endif %}
+                    </td>
+                    {% if current_user.role == 'ADMIN' %}
+                    <td>
+                        <div class="action-group">
+                            <a href="{{ url_for('tenants_edit', tenant_id=tenant.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                            <form method="POST" action="{{ url_for('tenants_delete', tenant_id=tenant.id) }}"
+                                  onsubmit="return confirm('Hapus penghuni {{ tenant.full_name }}?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
+                            </form>
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">Belum ada data penghuni yang sesuai.</div>
+    {% endif %}
+</div>
+{% endblock %}

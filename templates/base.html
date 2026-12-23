@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ app_name }}{% endblock %} — Sistem Kos</title>
+    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='images/peachkos-icon.jpg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    {% if current_user %}
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div>
+                <div class="brand-box">
+                    <div class="brand-logo">
+                        <img src="{{ url_for('static', filename='images/peachkos-icon.jpg') }}"
+                             alt="{{ app_name }} Logo" class="brand-logo-img">
+                    </div>
+                    <div>
+                        <div class="brand-title">{{ app_name }}</div>
+                        <div class="brand-sub">{{ app_tagline }}</div>
+                    </div>
+                </div>
+
+                <div class="nav-section-label">Menu Utama</div>
+                <ul class="nav-list">
+                    <li>
+                        <a href="{{ url_for('dashboard') }}"
+                           class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                            <span>🏠</span> Dashboard
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('rooms_list') }}"
+                           class="nav-link {% if request.endpoint and request.endpoint.startswith('rooms_') %}active{% endif %}">
+                            <span>🛏️</span> Data Kamar
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('tenants_list') }}"
+                           class="nav-link {% if request.endpoint and request.endpoint.startswith('tenants_') %}active{% endif %}">
+                            <span>👥</span> Data Penghuni
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('payments_list') }}"
+                           class="nav-link {% if request.endpoint and request.endpoint.startswith('payments_') %}active{% endif %}">
+                            <span>💳</span> Pembayaran
+                        </a>
+                    </li>
+                </ul>
+
+                {% if current_user.role == 'ADMIN' %}
+                <div class="nav-section-label">Keamanan & Admin</div>
+                <ul class="nav-list">
+                    <li>
+                        <a href="{{ url_for('admin_panel') }}"
+                           class="nav-link {% if request.endpoint == 'admin_panel' %}active{% endif %}">
+                            <span>🛡️</span> Security & Audit Matrix
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('admin_users') }}"
+                           class="nav-link {% if request.endpoint == 'admin_users' %}active{% endif %}">
+                            <span>🔑</span> Kelola Akun (RBAC)
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('admin_logs') }}"
+                           class="nav-link {% if request.endpoint == 'admin_logs' %}active{% endif %}">
+                            <span>📜</span> Audit Log
+                        </a>
+                    </li>
+                </ul>
+                {% endif %}
+            </div>
+
+            <div class="sidebar-user">
+                <div class="user-meta">
+                    <div>
+                        <div class="user-name">{{ current_user.full_name }}</div>
+                        <div class="user-handle">@{{ current_user.username }}</div>
+                    </div>
+                    <span class="badge {% if current_user.role == 'ADMIN' %}badge-admin{% else %}badge-user{% endif %}">
+                        {{ current_user.role }}
+                    </span>
+                </div>
+                <form action="{{ url_for('logout') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-secondary btn-sm btn-block">Keluar (Logout)</button>
+                </form>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    {% else %}
+        {% block auth_content %}{% endblock %}
+    {% endif %}
+</body>
+</html>
+

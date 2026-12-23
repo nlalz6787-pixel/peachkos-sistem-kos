@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Audit Log Keamanan{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Audit Log Aktivitas &amp; Keamanan</h1>
+        <p class="page-subtitle">Pemantauan autentikasi, perubahan data, dan percobaan akses ilegal (Zero Trust Monitoring).</p>
+    </div>
+    <a href="{{ url_for('admin_panel') }}" class="btn btn-secondary">← Security Center</a>
+</div>
+
+<div class="card">
+    {% if logs %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Waktu</th>
+                    <th>User &amp; Role</th>
+                    <th>Aksi</th>
+                    <th>Target</th>
+                    <th>Status</th>
+                    <th>IP</th>
+                    <th>Detail</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td style="white-space: nowrap; font-size: 0.82rem;">{{ log.timestamp }}</td>
+                    <td><strong>{{ log.username }}</strong> <span class="badge badge-peach">{{ log.role }}</span></td>
+                    <td><code>{{ log.action }}</code></td>
+                    <td><code>{{ log.target }}</code></td>
+                    <td>
+                        {% if log.status == 'SUCCESS' %}
+                            <span class="badge badge-success">SUCCESS</span>
+                        {% elif log.status == 'DENIED' %}
+                            <span class="badge badge-danger">DENIED</span>
+                        {% else %}
+                            <span class="badge badge-warning">FAILED</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-size: 0.82rem;">{{ log.ip_address }}</td>
+                    <td style="font-size: 0.84rem;">{{ log.details }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">Belum ada catatan aktivitas.</div>
+    {% endif %}
+</div>
+{% endblock %}
+

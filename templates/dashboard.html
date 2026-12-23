@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-hero">
+    <div class="dashboard-hero-brand">
+        <img src="{{ url_for('static', filename='images/peachkos-banner.jpg') }}"
+             alt="{{ app_name }} — Kelola kos dengan aman" class="dashboard-banner-img">
+        <div>
+            <h1 class="page-title" style="font-size: 1.3rem;">Dashboard {{ app_name }}</h1>
+            <p class="page-subtitle">
+                Ringkasan operasional kamar, penghuni, dan pembayaran kos secara real-time.
+            </p>
+        </div>
+    </div>
+    {% if current_user.role == 'ADMIN' %}
+    <div class="action-group">
+        <a href="{{ url_for('rooms_add') }}" class="btn btn-secondary">+ Tambah Kamar</a>
+        <a href="{{ url_for('tenants_add') }}" class="btn btn-secondary">+ Tambah Penghuni</a>
+        <a href="{{ url_for('payments_add') }}" class="btn btn-primary">+ Catat Pembayaran</a>
+    </div>
+    {% else %}
+    <span class="badge badge-peach">Mode Read-Only (Least Privilege: USER)</span>
+    {% endif %}
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Total Kamar</div>
+        <div class="stat-value">{{ room_stats.total or 0 }}</div>
+        <div class="stat-hint">Okupansi {{ occupancy_rate }}% terisi</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Kamar Tersedia</div>
+        <div class="stat-value">{{ room_stats.available or 0 }}</div>
+        <div class="stat-hint">{{ room_stats.maintenance or 0 }} dalam perbaikan</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Penghuni Aktif</div>
+        <div class="stat-value">{{ active_tenants }}</div>
+        <div class="stat-hint">{{ room_stats.occupied or 0 }} kamar terisi</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Pembayaran Lunas</div>
+        <div class="stat-value" style="font-size: 1.4rem;">{{ payment_stats.total_paid | rupiah }}</div>
+        <div class="stat-hint">{{ payment_stats.unpaid_count or 0 }} tagihan belum lunas</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Status Kamar Terbaru</h2>
+            <a href="{{ url_for('rooms_list') }}" class="btn btn-secondary btn-sm">Lihat Semua</a>
+        </div>
+        {% if rooms_preview %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Kamar</th>
+                        <th>Tipe</th>
+                        <th>Harga / Bulan</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for room in rooms_preview %}
+                    <tr>
+                        <td><strong>{{ room.room_number }}</strong> (Lt. {{ room.floor }})</td>
+                        <td>{{ room.room_type }}</td>
+                        <td>{{ room.monthly_price | rupiah }}</td>
+                        <td>
+                            {% if room.status == 'Tersedia' %}
+                                <span class="badge badge-success">Tersedia</span>
+                            {% elif room.status == 'Terisi' %}
+                                <span class="badge badge-peach">Terisi</span>
+                            {% else %}
+                                <span class="badge badge-warning">Perbaikan</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">Belum ada data kamar.</div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Pembayaran Terbaru</h2>
+            <a href="{{ url_for('payments_list') }}" class="btn btn-secondary btn-sm">Lihat Semua</a>
+        </div>
+        {% if recent_payments %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Penghuni</th>
+                        <th>Bulan</th>
+                        <th>Nominal</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for pay in recent_payments %}
+                    <tr>
+                        <td>
+                            <strong>{{ pay.tenant_name }}</strong><br>
+                            <small style="color: var(--text-muted);">Kamar {{ pay.room_number or '-' }}</small>
+                            {% if pay.method == 'Transfer' %}
+                                <span class="badge badge-method-tf" style="margin-left: 4px;">🏦 TF</span>
+                            {% elif pay.method == 'QRIS' %}
+                                <span class="badge badge-method-qris" style="margin-left: 4px;">📱 QRIS</span>
+                            {% else %}
+                                <span class="badge badge-method-tunai" style="margin-left: 4px;">💵 Tunai</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ pay.billing_month }}</td>
+                        <td>{{ pay.amount | rupiah }}</td>
+                        <td>
+                            {% if pay.status == 'Lunas' %}
+                                <span class="badge badge-success">Lunas</span>
+                            {% else %}
+                                <span class="badge badge-danger">Belum Lunas</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">Belum ada catatan pembayaran.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
